@@ -39,8 +39,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      # --legacy-peer-deps: @tanstack/react-start now lists vite >=8 as a peer
+      # while the project is on vite 7, so a strict install aborts with ERESOLVE.
+      # The flag ignores that peer mismatch (the app builds fine on vite 7).
       - name: Install dependencies (root)
-        run: npm install
+        run: npm install --legacy-peer-deps
 
       - name: Install server dependencies (production only)
         run: npm install --omit=dev
