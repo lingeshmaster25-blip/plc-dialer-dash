@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 
 import appCss from "../styles.css?url";
+import { ScaleToFit } from "../components/ScaleToFit";
 
 function NotFoundComponent() {
   return (
@@ -117,7 +118,9 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <ScaleToFit>
+        <Outlet />
+      </ScaleToFit>
     </QueryClientProvider>
   );
 }
