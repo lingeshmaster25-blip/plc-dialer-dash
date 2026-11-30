@@ -163,7 +163,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   return (
     <div style={{
       display: "flex", flexDirection: "column",
-      height: "100vh", width: "100vw", overflow: "hidden",
+      height: "100%", width: "100%", overflow: "hidden",
       fontFamily: "'Inter','Segoe UI',sans-serif",
       background: "#d4d7db",
     }}>
