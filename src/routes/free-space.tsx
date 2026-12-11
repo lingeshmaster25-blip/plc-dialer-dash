@@ -160,14 +160,25 @@ function FreeSpacePage() {
             const incPct = pct(incoming);
             const isBest = best?.tray === t.tray;
             const borderColor = isBest ? FREE : live.trayInput === t.tray ? ACCENT : BORDER;
+            // Badge: when a bin is present, label by fit; otherwise by occupancy.
+            let label: string, badgeBg: string, badgeCol: string;
+            if (incoming > 0) {
+              if (isBest) { label = "BEST"; badgeBg = FREE; badgeCol = "#fff"; }
+              else if (t.fits) { label = "FITS"; badgeBg = FREE_SOFT; badgeCol = FREE; }
+              else { label = t.free === 0 ? "FULL" : "NO FIT"; badgeBg = FULL_SOFT; badgeCol = FULL; }
+            } else {
+              if (t.used === 0) { label = "EMPTY"; badgeBg = FREE_SOFT; badgeCol = FREE; }
+              else if (t.free === 0) { label = "FULL"; badgeBg = FULL_SOFT; badgeCol = FULL; }
+              else { label = "IN USE"; badgeBg = "#eef1f6"; badgeCol = MUTED; }
+            }
             let cum = 0;
             return (
               <div key={t.tray} style={{ background: "#fff", border: `2px solid ${borderColor}`, borderRadius: 11, padding: "8px 7px 8px", boxShadow: isBest ? `0 5px 16px ${FREE}2e` : "0 1px 2px rgba(16,24,40,.05)", display: "flex", flexDirection: "column", minHeight: 0 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
                   <span style={{ fontSize: 14, fontWeight: 800, color: INK }}>T{t.tray}</span>
                   <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: "0.3px", padding: "2px 5px", borderRadius: 999,
-                    background: isBest ? FREE : t.fits ? FREE_SOFT : FULL_SOFT, color: isBest ? "#fff" : t.fits ? FREE : FULL }}>
-                    {isBest ? "BEST" : t.fits ? "FITS" : "FULL"}
+                    background: badgeBg, color: badgeCol }}>
+                    {label}
                   </span>
                 </div>
                 <div style={{ position: "relative", flex: 1, minHeight: 0, borderRadius: 8, overflow: "hidden", background: "#f5f8fc", border: `1px solid ${BORDER}`, marginTop: 7 }}>
