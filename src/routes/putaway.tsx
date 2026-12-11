@@ -5,6 +5,8 @@ import * as XLSX from "xlsx";
 
 import { DashboardShell } from "@/components/DashboardShell";
 import { addPutaway, getBinUsage } from "@/lib/inventory-store";
+import { hmiApi } from "@/lib/hmi-api";
+import { activeLightGridHeight } from "@/lib/free-space";
 import { addOrder, type Priority } from "@/lib/orders-store";
 import { useConfig } from "@/lib/config-store";
 
@@ -282,6 +284,17 @@ function PutawayPage() {
   const [skuDesc, setSkuDesc] = useState("");
   const [binId, setBinId] = useState("");
   const [trayId, setTrayId] = useState("");
+  // Latest bin height sensed by the light grid, recorded with each put-away so
+  // the Free Space screen can compute remaining tray capacity.
+  const sensedHeight = useRef(0);
+  useEffect(() => {
+    let alive = true;
+    const poll = async () => {
+      try { const st = await hmiApi.status(); if (alive) sensedHeight.current = activeLightGridHeight(st.tags); } catch { /* offline */ }
+    };
+    poll(); const id = window.setInterval(poll, 1000);
+    return () => { alive = false; window.clearInterval(id); };
+  }, []);
   const [multiTray, setMultiTray] = useState<number | null>(null);
   const bulkRef = useRef<HTMLInputElement>(null);
   const [bulkResult, setBulkResult] = useState<null | { created: number; skipped: string[] }>(null);
@@ -369,6 +382,7 @@ function PutawayPage() {
         sku, description: skuDesc, qty,
         storingType: storingType!, partition: partition!,
         binId: b, trayId: tray, bins: [...selected],
+        heightMm: sensedHeight.current || undefined,
       });
     });
     setCapacityWarn(null);

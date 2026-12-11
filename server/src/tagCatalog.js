@@ -76,7 +76,12 @@ const TAGS = [
   { name: "Bin_spa_Left",            address: "I3.1",       group: "Sensors",              type: "bool" },
   { name: "Bin_spa_Right",           address: "I3.2",       group: "Sensors",              type: "bool" },
   { name: "Light_Grid_BinMax",       address: "I3.3",       group: "Sensors",              type: "bool" },
-  { name: "Load_Cell_Overload",      address: "I3.4",       group: "Sensors",              type: "bool" },
+  // Light grids — incoming bin height (per site wiring note). These three bits
+  //   (I3.4/I3.5/I3.6) replaced the old Load_Cell_Overload / Emergency_Stop
+  //   inputs; the E-stop state is read from Emergency_Stop_CMD (M5.5).
+  { name: "Light_Grid_200",          address: "I3.4",       group: "Sensors",              type: "bool" },
+  { name: "Light_Grid_400",          address: "I3.5",       group: "Sensors",              type: "bool" },
+  { name: "Light_Grid_600",          address: "I3.6",       group: "Sensors",              type: "bool" },
   { name: "Over_load",               address: "M8.0",       group: "Alarms",               type: "bool" },
   { name: "Bin_over_Height",         address: "M8.1",       group: "Alarms",               type: "bool" },
   { name: "Tray_Misalignment",       address: "M2.3",       group: "Alarms",               type: "bool" },
@@ -86,7 +91,6 @@ const TAGS = [
   { name: "X_Over_Travel",           address: "M5.1",       group: "Alarms",               type: "bool" },
   { name: "Control_Panel_Door_Open", address: "M7.1",       group: "Alarms",               type: "bool" },
   { name: "Extractor_Misalignment",  address: "M6.6",       group: "Alarms",               type: "bool" },
-  { name: "Emergency_Stop",          address: "I3.5",       group: "Alarms",               type: "bool" },
   { name: "Bin_Pressed_Left",        address: "M7.3",       group: "Alarms",               type: "bool" },
   { name: "Bin_Pressed_Right",       address: "M7.4",       group: "Alarms",               type: "bool" },
   { name: "Y_Home_Not_Reached",      address: "M7.5",       group: "Alarms",               type: "bool" },
@@ -101,7 +105,8 @@ const TAGS = [
   { name: "DB_Input_BIN3",           address: "DB3.DBW18",  group: "Stage Bins",           type: "int" },
   { name: "DB_Input_BIN4",           address: "DB3.DBW20",  group: "Stage Bins",           type: "int" },
   { name: "DB_Input_BIN5",           address: "DB3.DBW22",  group: "Stage Bins",           type: "int" },
-  { name: "Tray_Input",              address: "DB3.DBW2",   group: "Stage Bins",           type: "int" },
+  { name: "Tray_Input",              address: "MW78",       group: "Stage Bins",           type: "int" },
+  { name: "Tray_Height_Input",       address: "MW80",       group: "Stage Bins",           type: "int" },
   { name: "Y_Target",                address: "DB4.DBD0",   group: "Target Positions",     type: "real" },
   { name: "X_Target",                address: "DB4.DBD4",   group: "Target Positions",     type: "real" },
   { name: "A_Target",                address: "DB4.DBD8",   group: "Target Positions",     type: "real" },

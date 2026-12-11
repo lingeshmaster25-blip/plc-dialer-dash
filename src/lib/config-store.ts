@@ -6,6 +6,7 @@ export type AppConfig = {
   totalTrays: number;        // physical tray count
   lowStockThreshold: number; // SKU total below this → low-stock notification
   staleOrderMins: number;    // Queued longer than this (minutes) → troubleshoot alert
+  trayHeightMm: number;      // total usable vertical height of one tray (mm)
 };
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -14,6 +15,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   totalTrays: 11,
   lowStockThreshold: 10,
   staleOrderMins: 2,
+  trayHeightMm: 600,
 };
 
 const KEY = "trilo.config.v2";

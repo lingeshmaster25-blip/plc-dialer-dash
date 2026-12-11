@@ -77,13 +77,15 @@ const SENSOR_LOADBIN: Signal[] = [
   { name: "BIN LEFT CLEAN", addr: "I3.1", tag: "Bin_spa_Left" },
   { name: "BIN RIGHT CLEAN", addr: "I3.2", tag: "Bin_spa_Right" },
   { name: "LIGHT GRID HEIGHT", addr: "I3.3", tag: "Light_Grid_BinMax" },
-  { name: "LOAD CELL OVERLOAD", addr: "I3.4", tag: "Load_Cell_Overload" },
+  { name: "LIGHT GRID 200", addr: "I3.4", tag: "Light_Grid_200" },
+  { name: "LIGHT GRID 400", addr: "I3.5", tag: "Light_Grid_400" },
+  { name: "LIGHT GRID 600", addr: "I3.6", tag: "Light_Grid_600" },
 ];
 const SENSOR_MODE: Signal[] = [
   { name: "M RUN", addr: "M0.5", tag: "M_Run" },
 ];
 const SENSOR_SAFETY: Signal[] = [
-  { name: "EMERGENCY STOP", addr: "I3.5", tag: "Emergency_Stop" },
+  { name: "EMERGENCY STOP", addr: "M5.5", tag: "Emergency_Stop_CMD" },
 ];
 
 const TARGET_POS: Watch[] = [
@@ -222,7 +224,7 @@ function MaintIllustration() {
 
 type AlarmDef = { label: string; addr: string; tag: string };
 const ALARMS: AlarmDef[] = [
-  { label: "Emergency Stop Pressed", addr: "I3.5", tag: "Emergency_Stop" },
+  { label: "Emergency Stop Pressed", addr: "M5.5", tag: "Emergency_Stop_CMD" },
   { label: "Fault Alarm", addr: "Q1.6", tag: "Fault_Alarm" },
   { label: "Tray Over Load", addr: "M8.0", tag: "Over_load" },
   { label: "Bin Over Height", addr: "M8.1", tag: "Bin_over_Height" },

@@ -10,6 +10,7 @@ export type PutawayRecord = {
   binId: string;
   trayId: string;
   bins: string[];
+  heightMm?: number;   // bin height sensed by the light grid (mm)
   ts: number;
 };
 
@@ -78,6 +79,7 @@ export function addPutaway(rec: Omit<PutawayRecord, "ts">) {
       storingType: rec.storingType,
       partition: rec.partition,
       bins: rec.bins && rec.bins.length ? rec.bins : existing.bins,
+      heightMm: rec.heightMm ?? existing.heightMm,
       ts: Date.now(),
     };
     records = [merged, ...records.slice(0, idx), ...records.slice(idx + 1)];

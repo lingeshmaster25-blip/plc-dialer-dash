@@ -20,9 +20,10 @@ const SET_BIT = (byte, bit, on) =>
 
 // Byte ranges to read for each area, large enough to cover all tags.
 const READ_PLAN = {
-  I:  [{ start: 0, len: 2 }],            // IB0..IB1
+  I:  [{ start: 0, len: 4 }],            // IB0..IB3  (reaches I3.x light grids)
   Q:  [{ start: 0, len: 2 }],            // QB0..QB1
   M:  [{ start: 0, len: 20 },            // MB0..MB19  (M0.x, M2.x, M10.x, MW12..MW18)
+       { start: 78, len: 4 },            // MW78 (Tray_Input), MW80 (Tray_Height_Input)
        { start: 100, len: 2 }],          // MW100
   DB3:[{ start: 0, len: 24 }],           // DBW0..DBW22
   DB4:[{ start: 0, len: 40 }],           // DBD0..DBD36
@@ -43,7 +44,7 @@ class PlcService {
     this.reconnectTimer = null;
 
     // Raw buffers per area (Buffer or null)
-    this.buffers = { I: null, Q: null, M0: null, M100: null, DB3: null, DB4: null, DB11: null };
+    this.buffers = { I: null, Q: null, M0: null, M78: null, M100: null, DB3: null, DB4: null, DB11: null };
 
     this.state = {
       inputs: {
@@ -123,6 +124,7 @@ class PlcService {
         () => this.readArea(this.client.S7AreaPA, 0, READ_PLAN.Q[0].start, READ_PLAN.Q[0].len),
         () => this.readArea(this.client.S7AreaMK, 0, READ_PLAN.M[0].start, READ_PLAN.M[0].len),
         () => this.readArea(this.client.S7AreaMK, 0, READ_PLAN.M[1].start, READ_PLAN.M[1].len),
+        () => this.readArea(this.client.S7AreaMK, 0, READ_PLAN.M[2].start, READ_PLAN.M[2].len),
         () => this.readArea(this.client.S7AreaDB, 3, READ_PLAN.DB3[0].start, READ_PLAN.DB3[0].len),
         () => this.readArea(this.client.S7AreaDB, 4, READ_PLAN.DB4[0].start, READ_PLAN.DB4[0].len),
       ];
@@ -134,8 +136,8 @@ class PlcService {
         return this.handleIoError(settled[0].reason || new Error("all reads failed"));
       }
       const val = (i) => (settled[i].status === "fulfilled" ? settled[i].value : null);
-      const ib = val(0), qb = val(1), mb0 = val(2), mb100 = val(3), db3 = val(4), db4 = val(5);
-      this.buffers = { I: ib, Q: qb, M0: mb0, M100: mb100, DB3: db3, DB4: db4, DB11: null };
+      const ib = val(0), qb = val(1), mb0 = val(2), mb78 = val(3), mb100 = val(4), db3 = val(5), db4 = val(6);
+      this.buffers = { I: ib, Q: qb, M0: mb0, M78: mb78, M100: mb100, DB3: db3, DB4: db4, DB11: null };
 
       // Legacy fixed fields (kept for the existing UI panels) — guard nulls
       if (ib && qb && mb0) {
@@ -162,6 +164,7 @@ class PlcService {
     if (p.area === "Q") return { buf: this.buffers.Q, off: p.byte };
     if (p.area === "M") {
       if (p.byte >= 100) return { buf: this.buffers.M100, off: p.byte - 100 };
+      if (p.byte >= 78 && p.byte < 82) return { buf: this.buffers.M78, off: p.byte - 78 };
       return { buf: this.buffers.M0, off: p.byte };
     }
     if (p.area === "DB" && p.db === 3) return { buf: this.buffers.DB3, off: p.byte };

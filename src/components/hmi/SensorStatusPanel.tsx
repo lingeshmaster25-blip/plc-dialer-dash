@@ -22,9 +22,9 @@ interface Section {
 const SECTIONS: Section[] = [
   {
     title: "Safety",
-    hint: "I0.3",
+    hint: "M5.5",
     cols: 2,
-    items: [{ tag: "Emergency_Stop", label: "Emergency Stop", tone: "red", alarm: true }],
+    items: [{ tag: "Emergency_Stop_CMD", label: "Emergency Stop", tone: "red", alarm: true }],
   },
   {
     title: "Doors",
@@ -53,7 +53,7 @@ const SECTIONS: Section[] = [
     items: [
       { tag: "Bin_spa_Left",       label: "Bin Spa Left",   tone: "blue" },
       { tag: "Bin_spa_Right",      label: "Bin Spa Right",  tone: "blue" },
-      { tag: "Load_Cell_Overload", label: "Load Overload",  tone: "red", alarm: true },
+      { tag: "Over_load",          label: "Load Overload",  tone: "red", alarm: true },
       { tag: "Light_Grid_BinMax",  label: "Light Grid Max", tone: "amber" },
       { tag: "Bin_Confirm_Sensor", label: "Bin Confirm",    tone: "green" },
     ],
