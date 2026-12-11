@@ -8,7 +8,7 @@ import { addPutaway, getBinUsage, usePutawayRecords } from "@/lib/inventory-stor
 import { hmiApi } from "@/lib/hmi-api";
 import { activeLightGridHeight, computeFreeSpace, recommendTray } from "@/lib/free-space";
 import { addOrder, type Priority } from "@/lib/orders-store";
-import { useConfig } from "@/lib/config-store";
+import { useConfig, getConfig } from "@/lib/config-store";
 
 export const Route = createFileRoute("/putaway")({
   component: PutawayPage,
@@ -294,7 +294,7 @@ function PutawayPage() {
       try {
         const st = await hmiApi.status();
         if (!alive) return;
-        const h = activeLightGridHeight(st.tags);
+        const h = activeLightGridHeight(st.tags, getConfig().incomingHeights);
         sensedHeight.current = h;
         setSensed({ height: h, trayHeight: Number(st.tags?.Tray_Height_Input) || 0 });
       } catch { /* offline */ }

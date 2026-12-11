@@ -4,13 +4,12 @@ import { Ruler, PackageCheck, Layers, Wifi, WifiOff } from "lucide-react";
 
 import { DashboardShell } from "@/components/DashboardShell";
 import { hmiApi } from "@/lib/hmi-api";
-import { useConfig } from "@/lib/config-store";
+import { useConfig, setConfig, getConfig } from "@/lib/config-store";
 import { usePutawayRecords } from "@/lib/inventory-store";
 import {
   activeLightGridHeight,
   computeFreeSpace,
   recommendTray,
-  INCOMING_HEIGHTS,
 } from "@/lib/free-space";
 
 export const Route = createFileRoute("/free-space")({
@@ -30,7 +29,7 @@ const FULL = "#b23b32";
 const FULL_SOFT = "#fbe9e7";
 
 function FreeSpacePage() {
-  const { totalTrays, trayHeightMm } = useConfig();
+  const { totalTrays, trayHeightMm, incomingHeights } = useConfig();
   const records = usePutawayRecords();
 
   const [live, setLive] = useState({ height: 0, trayInput: 0, trayHeight: 0, online: false, sim: true });
@@ -43,7 +42,7 @@ function FreeSpacePage() {
         const st = await hmiApi.status();
         if (!alive) return;
         setLive({
-          height: activeLightGridHeight(st.tags),
+          height: activeLightGridHeight(st.tags, getConfig().incomingHeights),
           trayInput: Number(st.tags?.Tray_Input) || 0,
           trayHeight: Number(st.tags?.Tray_Height_Input) || 0,
           online: st.connected !== false,
@@ -108,13 +107,27 @@ function FreeSpacePage() {
             </div>
             {live.height === 0 && (
               <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
-                {INCOMING_HEIGHTS.map((h) => (
-                  <button key={h} onClick={() => setPreview(preview === h ? 0 : h)}
-                    style={{ flex: 1, padding: "7px 0", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "#fff",
-                      border: preview === h ? `1px solid ${ACCENT}` : "1px solid #2a3a5c", background: preview === h ? ACCENT : "transparent" }}>
-                    {h}
-                  </button>
-                ))}
+                {incomingHeights.map((h, i) => {
+                  const selected = preview > 0 && preview === h;
+                  return (
+                    <div key={i} onClick={() => setPreview(selected ? 0 : h)}
+                      style={{ flex: 1, borderRadius: 8, cursor: "pointer", padding: "5px 6px 6px", textAlign: "center",
+                        border: selected ? `1px solid ${ACCENT}` : "1px solid #2a3a5c", background: selected ? ACCENT : "transparent" }}>
+                      <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.5px", color: selected ? "#dbe6ff" : "#9fb0d8" }}>
+                        H{i + 1}
+                      </div>
+                      <input type="number" value={h}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          const next = incomingHeights.map((v, j) => (j === i ? Math.max(0, Number(e.target.value) || 0) : v));
+                          setConfig({ incomingHeights: next });
+                          if (selected) setPreview(next[i]);
+                        }}
+                        style={{ width: "100%", marginTop: 2, background: "transparent", border: "none", color: "#fff",
+                          fontSize: 15, fontWeight: 800, textAlign: "center", outline: "none", MozAppearance: "textfield" }} />
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>

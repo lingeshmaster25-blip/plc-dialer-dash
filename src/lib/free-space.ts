@@ -8,24 +8,23 @@ import type { PutawayRecord } from "./inventory-store";
  * Light grid beams (one fires per presented bin — see tag catalog):
  *   Light_Grid_200 (I3.4) · Light_Grid_400 (I3.5) · Light_Grid_600 (I3.6)
  */
-export const LIGHT_GRID_TAGS: Record<string, number> = {
-  Light_Grid_200: 200,
-  Light_Grid_400: 400,
-  Light_Grid_600: 600,
-};
+// The three light-grid beam tags, in order → H1, H2, H3.
+export const LIGHT_GRID_TAG_NAMES = ["Light_Grid_200", "Light_Grid_400", "Light_Grid_600"] as const;
 
 export const INCOMING_HEIGHTS = [200, 400, 600] as const;
 
-/** Height (mm) of the bin at the light grid now, or 0 if none. Tallest wins. */
+/** Height (mm) of the bin at the light grid now, or 0 if none. Tallest beam wins.
+ *  `heights` maps the three beams (H1, H2, H3) to their configured mm values. */
 export function activeLightGridHeight(
   tags?: Record<string, number | boolean | null>,
+  heights: number[] = [...INCOMING_HEIGHTS],
 ): number {
   if (!tags) return 0;
   let h = 0;
-  for (const [tag, mm] of Object.entries(LIGHT_GRID_TAGS)) {
+  LIGHT_GRID_TAG_NAMES.forEach((tag, i) => {
     const v = tags[tag];
-    if (v === true || v === 1) h = Math.max(h, mm);
-  }
+    if (v === true || v === 1) h = Math.max(h, Number(heights[i]) || 0);
+  });
   return h;
 }
 
