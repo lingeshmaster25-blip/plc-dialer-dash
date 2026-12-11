@@ -1,4 +1,5 @@
 import { useMemo, useSyncExternalStore } from "react";
+import { createClient } from "@supabase/supabase-js";
 import { useConfig } from "./config-store";
 
 export type PutawayRecord = {
@@ -54,59 +55,115 @@ function persist() {
 }
 function emit() { listeners.forEach((l) => l()); }
 
-// ── Shared server store ────────────────────────────────────────────────────
-// Inventory lives on the local server (single source of truth, shared by every
-// operator/screen). The localStorage above is only an offline fallback cache.
-// When the server is unreachable (e.g. the hosted preview with no gateway), the
-// app transparently keeps using the local cache.
-const API_BASE =
-  (import.meta.env.VITE_HMI_API as string | undefined)?.replace(/\/$/, "") ||
-  "http://localhost:4000";
+// ── Shared Supabase store ────────────────────────────────────────────────────
+// Inventory lives in Supabase: one source of truth, shared across every operator,
+// screen and machine, with realtime sync. The localStorage above is only an
+// offline fallback used when Supabase can't be reached.
+const SUPABASE_URL =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined) ||
+  "https://gpcqqwpxfcgtmxpunfiu.supabase.co";
+const SUPABASE_KEY =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ||
+  "sb_publishable_Vm9a7bZh8quIKrfhbDTzHg_bUWjOKZH";
+const TABLE = "putaway_records";
+
+const supabase =
+  SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 let pendingWrites = 0;
 
-function applyServer(list: PutawayRecord[]) {
+type Row = {
+  id?: string; sku: string; description: string | null; qty: number;
+  storing_type: string | null; partition: string | null;
+  bin_id: string; tray_id: string; bins: string[] | null;
+  height_mm: number | null; ts: number;
+};
+
+function rowToRec(r: Row): PutawayRecord {
+  return {
+    sku: r.sku, description: r.description ?? "", qty: Number(r.qty) || 0,
+    storingType: (r.storing_type as "Tray" | "Bin") || "Tray",
+    partition: (r.partition as "Single" | "Multi") || "Single",
+    binId: r.bin_id, trayId: r.tray_id,
+    bins: Array.isArray(r.bins) ? r.bins : [],
+    heightMm: r.height_mm != null ? Number(r.height_mm) : undefined,
+    ts: Number(r.ts) || 0,
+  };
+}
+function recToRow(r: PutawayRecord): Row {
+  return {
+    sku: r.sku, description: r.description, qty: r.qty,
+    storing_type: r.storingType, partition: r.partition,
+    bin_id: r.binId, tray_id: r.trayId,
+    bins: r.bins ?? [], height_mm: r.heightMm ?? null, ts: r.ts,
+  };
+}
+
+function applyRemote(list: PutawayRecord[]) {
   records = coalesce(Array.isArray(list) ? list : []);
   persist();
   emit();
 }
 
-async function refreshFromServer() {
-  if (pendingWrites > 0) return; // don't clobber an in-flight local change
+async function fetchAll() {
+  if (!supabase) return;
   try {
-    const res = await fetch(`${API_BASE}/inventory`, { headers: { Accept: "application/json" } });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (data && Array.isArray(data.records)) applyServer(data.records);
-  } catch { /* server offline → keep local cache */ }
+    const { data, error } = await supabase.from(TABLE).select("*").order("ts", { ascending: false });
+    if (error || !Array.isArray(data)) return;
+    applyRemote((data as Row[]).map(rowToRec));
+  } catch { /* offline → keep local cache */ }
 }
 
 async function pushAdd(rec: PutawayRecord) {
+  if (!supabase) return;
   pendingWrites++;
   try {
-    const res = await fetch(`${API_BASE}/inventory`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec),
-    });
-    if (res.ok) { const d = await res.json(); if (d && Array.isArray(d.records)) applyServer(d.records); }
+    const { data: existing } = await supabase.from(TABLE).select("*")
+      .ilike("sku", rec.sku.trim()).ilike("bin_id", rec.binId.trim()).ilike("tray_id", rec.trayId.trim()).limit(1);
+    if (existing && existing.length) {
+      const ex = existing[0] as Row;
+      await supabase.from(TABLE).update({
+        qty: (Number(ex.qty) || 0) + (Number(rec.qty) || 0),
+        description: rec.description || ex.description,
+        storing_type: rec.storingType, partition: rec.partition,
+        bins: rec.bins && rec.bins.length ? rec.bins : ex.bins,
+        height_mm: rec.heightMm ?? ex.height_mm, ts: Date.now(),
+      }).eq("id", ex.id);
+    } else {
+      await supabase.from(TABLE).insert(recToRow(rec));
+    }
+    await fetchAll();
   } catch { /* offline → local cache only */ }
   finally { pendingWrites--; }
 }
 
 async function pushDecrement(sku: string, qty: number) {
+  if (!supabase) return;
   pendingWrites++;
   try {
-    const res = await fetch(`${API_BASE}/inventory/decrement`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sku, qty }),
-    });
-    if (res.ok) { const d = await res.json(); if (d && Array.isArray(d.records)) applyServer(d.records); }
+    const { data } = await supabase.from(TABLE).select("*").ilike("sku", sku.trim()).order("ts", { ascending: false });
+    let remaining = qty;
+    for (const r of ((data as Row[] | null) ?? [])) {
+      if (remaining <= 0) break;
+      const take = Math.min(Number(r.qty) || 0, remaining);
+      remaining -= take;
+      const newQty = (Number(r.qty) || 0) - take;
+      if (newQty > 0) await supabase.from(TABLE).update({ qty: newQty }).eq("id", r.id);
+      else await supabase.from(TABLE).delete().eq("id", r.id);
+    }
+    await fetchAll();
   } catch { /* offline → local cache only */ }
   finally { pendingWrites--; }
 }
 
-// Load the shared inventory on startup and keep every screen in sync.
-if (typeof window !== "undefined") {
-  refreshFromServer();
-  window.setInterval(refreshFromServer, 3000);
+// Load shared inventory on startup and subscribe to realtime changes so every
+// screen and operator stays in sync.
+if (typeof window !== "undefined" && supabase) {
+  fetchAll();
+  supabase
+    .channel("putaway_records_changes")
+    .on("postgres_changes", { event: "*", schema: "public", table: TABLE }, () => { if (pendingWrites === 0) fetchAll(); })
+    .subscribe();
 }
 
 /** Record a completed putaway. Called from the Putaway page on KEEP.
