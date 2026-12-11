@@ -330,6 +330,8 @@ function PutawayPage() {
   const [showModal, setShowModal] = useState(false);
   const [capacityWarn, setCapacityWarn] = useState<null | { bin: string; usage: number; projected: number }>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<string | null>(null);     // PLC store in progress
+  const [plcErr, setPlcErr] = useState<string | null>(null); // PLC command failed
 
   const isMultiBin = storingType === "Bin" && partition === "Multi";
 
@@ -403,8 +405,8 @@ function PutawayPage() {
     storingType !== null && partition !== null &&
     binList.length > 0 && trayList.length > 0;
 
-  /** Write a record per bin and show the success modal. */
-  const commitPutaway = () => {
+  /** Write the inventory record(s) and show the success modal. */
+  const commitRecord = () => {
     const tray = parseTrays(trayId).join(", ");
     // Space this put-away reserves in its tray: the sensed light-grid height when
     // available; otherwise assume a whole tray for a Tray store, or a bin-share
@@ -424,9 +426,60 @@ function PutawayPage() {
     setShowModal(true);
   };
 
+  // Tray number to command the module to present (from the TRAY ID / auto pick).
+  const targetTrayNum = () => {
+    const first = parseTrays(trayId)[0];
+    const m = first ? first.match(/(\d+)/) : null;
+    return m ? parseInt(m[1], 10) : (autoTray ?? 0);
+  };
+
+  // Wait for the PLC to confirm the store finished — a fresh rising edge of
+  // Tray_store_complete (M2.5) after the call — or time out.
+  const waitForStoreComplete = (timeoutMs: number) =>
+    new Promise<boolean>((resolve) => {
+      const start = Date.now();
+      let armed = false; // set once we've seen the signal low after issuing the call
+      const id = window.setInterval(async () => {
+        try {
+          const s = await hmiApi.status();
+          const done = s.tags?.Tray_store_complete === true || s.tags?.Tray_store_complete === 1;
+          if (!done) armed = true;
+          else if (armed) { window.clearInterval(id); resolve(true); return; }
+        } catch { /* keep waiting */ }
+        if (Date.now() - start > timeoutMs) { window.clearInterval(id); resolve(false); }
+      }, 600);
+    });
+
+  /** Command the module to present the assigned tray and store it, then record.
+   *  Falls back to an app-only record when the PLC is offline / simulated. */
+  const commitPutaway = async () => {
+    setCapacityWarn(null);
+    const trayNum = targetTrayNum();
+    let online = false;
+    try { const st = await hmiApi.status(); online = st.connected !== false && st.simulated !== true; } catch { online = false; }
+    if (!online || !trayNum) { commitRecord(); return; } // sim / offline → app-only
+    setPlcErr(null);
+    try {
+      setBusy(`Calling Tray ${trayNum}…`);
+      await hmiApi.writeTag("Tray_Input", trayNum);          // MW78 — target tray
+      await hmiApi.writeTag("Tray_Call", true);              // M0.6 — rising edge
+      window.setTimeout(() => { hmiApi.writeTag("Tray_Call", false).catch(() => {}); }, 300);
+      setBusy(`Storing in Tray ${trayNum} — waiting for the module to confirm…`);
+      const ok = await waitForStoreComplete(120000);         // up to 2 min for the cycle
+      setBusy(null);
+      if (ok) commitRecord();
+      else setPlcErr(`Tray ${trayNum} store not confirmed by the module. Nothing was recorded — check the machine and press KEEP again.`);
+    } catch (e) {
+      setBusy(null);
+      setPlcErr(`Couldn't command the module: ${(e as Error).message}`);
+    }
+  };
+
   const handleKeep = () => {
+    if (busy) return;
     if (!isComplete) { setError(true); return; }
     setError(false);
+    setPlcErr(null);
     // Capacity cross-check per bin: would any target bin go over its limit?
     for (const b of parseBins(binId)) {
       const usage = getBinUsage(b);
@@ -452,6 +505,7 @@ function PutawayPage() {
     setSegRows(2);
     setSegCols(2);
     setError(false);
+    setPlcErr(null);
     setSelected(new Set());
     setTimeout(() => skuRef.current?.focus(), 0);
   };
@@ -666,18 +720,29 @@ function PutawayPage() {
                   Please fill in all fields and select both types.
                 </span>
               )}
+              {busy && (
+                <span style={{ fontSize: 13, color: "#1d4ed8", fontWeight: 600 }}>
+                  {busy}
+                </span>
+              )}
+              {plcErr && (
+                <span style={{ fontSize: 13, color: "#dc2626", fontWeight: 600, maxWidth: 360, textAlign: "right" }}>
+                  {plcErr}
+                </span>
+              )}
               <button
                 onClick={handleKeep}
+                disabled={!!busy}
                 style={{
-                  background: "#15803d", color: "#fff", fontWeight: 700, fontSize: 16,
+                  background: busy ? "#9ca3af" : "#15803d", color: "#fff", fontWeight: 700, fontSize: 16,
                   letterSpacing: "1px", border: "none", borderRadius: 8,
-                  padding: "9px 0", width: 210, cursor: "pointer",
+                  padding: "9px 0", width: 210, cursor: busy ? "default" : "pointer",
                   boxShadow: "0 2px 6px rgba(21,128,61,0.3)", transition: "background .15s",
                 }}
-                onMouseEnter={(e) => { e.currentTarget.style.background = "#13702f"; }}
-                onMouseLeave={(e) => { e.currentTarget.style.background = "#15803d"; }}
+                onMouseEnter={(e) => { if (!busy) e.currentTarget.style.background = "#13702f"; }}
+                onMouseLeave={(e) => { if (!busy) e.currentTarget.style.background = "#15803d"; }}
               >
-                KEEP
+                {busy ? "STORING…" : "KEEP"}
               </button>
             </div>
           </div>
