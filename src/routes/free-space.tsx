@@ -28,7 +28,6 @@ const OCC_LINE = "#92a3bb";
 const ACCENT = "#2563eb";
 const FULL = "#b23b32";
 const FULL_SOFT = "#fbe9e7";
-const GAUGE_H = 190;
 
 function FreeSpacePage() {
   const { totalTrays, trayHeightMm } = useConfig();
@@ -70,28 +69,29 @@ function FreeSpacePage() {
   const fitCount = free.filter((f) => f.fits).length;
   const totalFree = free.reduce((a, f) => a + f.free, 0);
 
-  const pxOf = (mm: number) => Math.round((mm / capacity) * GAUGE_H);
+  // Percentage of a tray's capacity (0..100), clamped.
+  const pct = (mm: number) => Math.max(0, Math.min(100, (mm / capacity) * 100));
 
   const tile = (k: string, v: React.ReactNode, tone?: "good" | "bad") => (
-    <div style={{ background: "#fff", border: `1px solid ${tone === "good" ? "#bfe6cd" : BORDER}`, borderRadius: 12, padding: "14px 16px" }}>
+    <div style={{ background: "#fff", border: `1px solid ${tone === "good" ? "#bfe6cd" : BORDER}`, borderRadius: 12, padding: "12px 14px" }}>
       <div style={{ fontSize: 11, letterSpacing: "1.2px", textTransform: "uppercase", color: MUTED, fontWeight: 700 }}>{k}</div>
-      <div style={{ fontSize: 26, fontWeight: 800, marginTop: 4, letterSpacing: "-0.4px", color: tone === "good" ? FREE : tone === "bad" ? FULL : INK, fontVariantNumeric: "tabular-nums" }}>{v}</div>
+      <div style={{ fontSize: 24, fontWeight: 800, marginTop: 4, letterSpacing: "-0.4px", color: tone === "good" ? FREE : tone === "bad" ? FULL : INK, fontVariantNumeric: "tabular-nums" }}>{v}</div>
     </div>
   );
 
   return (
     <DashboardShell>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, height: "100%", overflowY: "auto" }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: 23, fontWeight: 800, color: INK, letterSpacing: "-0.3px" }}>Free Space</h1>
-          <p style={{ margin: "4px 0 0", fontSize: 13, color: MUTED }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1, width: "100%", minWidth: 0, minHeight: 0, height: "100%", overflow: "hidden", boxSizing: "border-box", padding: 16 }}>
+        <div style={{ flexShrink: 0 }}>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: INK, letterSpacing: "-0.3px" }}>Free Space</h1>
+          <p style={{ margin: "3px 0 0", fontSize: 13, color: MUTED }}>
             Free space per tray is capacity minus the bins already stored. Pick the incoming height — the map shows every tray it fits and recommends the tightest.
           </p>
         </div>
 
         {/* Controls */}
-        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div style={{ background: NAVY, borderRadius: 12, padding: "14px 16px", color: "#fff", minWidth: 250 }}>
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", alignItems: "stretch", flexShrink: 0 }}>
+          <div style={{ background: NAVY, borderRadius: 12, padding: "12px 16px", color: "#fff", minWidth: 250 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11, fontWeight: 700, letterSpacing: "0.5px", color: "#9fb0d8" }}>
               <Ruler size={14} /> INCOMING BIN HEIGHT
               <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 5 }}>
@@ -100,14 +100,14 @@ function FreeSpacePage() {
                   : <><WifiOff size={12} color="#ffb020" /><span style={{ color: "#ffb020", fontSize: 10.5 }}>{live.sim ? "SIM" : "OFFLINE"}</span></>}
               </span>
             </div>
-            <div style={{ fontSize: 40, fontWeight: 800, lineHeight: 1.05, marginTop: 6 }}>
-              {incoming > 0 ? incoming : "—"}<span style={{ fontSize: 17, color: "#9fb0d8", fontWeight: 600 }}> mm</span>
+            <div style={{ fontSize: 36, fontWeight: 800, lineHeight: 1.05, marginTop: 4 }}>
+              {incoming > 0 ? incoming : "—"}<span style={{ fontSize: 16, color: "#9fb0d8", fontWeight: 600 }}> mm</span>
             </div>
             <div style={{ fontSize: 11.5, color: "#9fb0d8", marginTop: 2 }}>
               {live.height > 0 ? "sensed by light grid" : incoming > 0 ? "manual preview" : "no bin at the light grid"}
             </div>
             {live.height === 0 && (
-              <div style={{ display: "flex", gap: 7, marginTop: 11 }}>
+              <div style={{ display: "flex", gap: 7, marginTop: 10 }}>
                 {INCOMING_HEIGHTS.map((h) => (
                   <button key={h} onClick={() => setPreview(preview === h ? 0 : h)}
                     style={{ flex: 1, padding: "7px 0", borderRadius: 8, fontSize: 13, fontWeight: 700, cursor: "pointer", color: "#fff",
@@ -127,9 +127,9 @@ function FreeSpacePage() {
         </div>
 
         {/* Recommendation banner */}
-        <div style={{ background: incoming === 0 ? "#f4f6fa" : best ? FREE_SOFT : FULL_SOFT, border: `1px solid ${incoming === 0 ? BORDER : best ? "#bfe6cd" : "#f5c3bf"}`, borderRadius: 12, padding: "12px 16px", display: "flex", alignItems: "center", gap: 14 }}>
-          <div style={{ width: 44, height: 44, borderRadius: 12, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: incoming === 0 ? "#e7ebf2" : best ? FREE : FULL }}>
-            <PackageCheck size={22} color={incoming === 0 ? "#9aa6b8" : "#fff"} />
+        <div style={{ background: incoming === 0 ? "#f4f6fa" : best ? FREE_SOFT : FULL_SOFT, border: `1px solid ${incoming === 0 ? BORDER : best ? "#bfe6cd" : "#f5c3bf"}`, borderRadius: 12, padding: "11px 16px", display: "flex", alignItems: "center", gap: 14, flexShrink: 0 }}>
+          <div style={{ width: 40, height: 40, borderRadius: 12, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: incoming === 0 ? "#e7ebf2" : best ? FREE : FULL }}>
+            <PackageCheck size={20} color={incoming === 0 ? "#9aa6b8" : "#fff"} />
           </div>
           <div style={{ fontSize: 14, color: INK }}>
             {incoming === 0 ? <span style={{ color: MUTED, fontWeight: 600 }}>Waiting for a bin at the light grid…</span>
@@ -144,54 +144,56 @@ function FreeSpacePage() {
           )}
         </div>
 
-        {/* Tray gauges */}
-        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {/* Tray gauges label */}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           <Layers size={14} color={MUTED} />
           <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.5px", color: MUTED }}>
             TRAYS · capacity {capacity} mm{live.trayHeight > 0 ? " (from PLC)" : ""}
           </span>
         </div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(108px, 1fr))", gap: 10 }}>
+
+        {/* Tray gauges — single row, stretch to fill remaining height */}
+        <div style={{ flex: 1, minHeight: 0, display: "grid", gridTemplateColumns: `repeat(${totalTrays}, minmax(0, 1fr))`, gap: 8 }}>
           {free.map((t) => {
-            const usedPx = pxOf(t.used);
-            const freePx = GAUGE_H - usedPx;
-            const incPx = pxOf(incoming);
+            const freePct = pct(t.free);
+            const usedPct = pct(t.used);
+            const incPct = pct(incoming);
             const isBest = best?.tray === t.tray;
             const borderColor = isBest ? FREE : live.trayInput === t.tray ? ACCENT : BORDER;
             let cum = 0;
             return (
-              <div key={t.tray} style={{ background: "#fff", border: `2px solid ${borderColor}`, borderRadius: 11, padding: "9px 9px 10px", boxShadow: isBest ? `0 5px 16px ${FREE}2e` : "0 1px 2px rgba(16,24,40,.05)" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <span style={{ fontSize: 15, fontWeight: 800, color: INK }}>T{t.tray}</span>
-                  <span style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.4px", padding: "2px 6px", borderRadius: 999,
+              <div key={t.tray} style={{ background: "#fff", border: `2px solid ${borderColor}`, borderRadius: 11, padding: "8px 7px 8px", boxShadow: isBest ? `0 5px 16px ${FREE}2e` : "0 1px 2px rgba(16,24,40,.05)", display: "flex", flexDirection: "column", minHeight: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
+                  <span style={{ fontSize: 14, fontWeight: 800, color: INK }}>T{t.tray}</span>
+                  <span style={{ fontSize: 8.5, fontWeight: 700, letterSpacing: "0.3px", padding: "2px 5px", borderRadius: 999,
                     background: isBest ? FREE : t.fits ? FREE_SOFT : FULL_SOFT, color: isBest ? "#fff" : t.fits ? FREE : FULL }}>
                     {isBest ? "BEST" : t.fits ? "FITS" : "FULL"}
                   </span>
                 </div>
-                <div style={{ position: "relative", height: GAUGE_H, borderRadius: 8, overflow: "hidden", background: "#f5f8fc", border: `1px solid ${BORDER}`, marginTop: 8 }}>
+                <div style={{ position: "relative", flex: 1, minHeight: 0, borderRadius: 8, overflow: "hidden", background: "#f5f8fc", border: `1px solid ${BORDER}`, marginTop: 7 }}>
                   {/* free area */}
-                  <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: freePx, background: FREE_SOFT }} />
-                  {freePx >= 20 && (
-                    <div style={{ position: "absolute", left: 0, right: 0, top: 6, textAlign: "center", fontSize: 11, fontWeight: 700, color: FREE }}>{t.free} mm</div>
+                  <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: `${freePct}%`, background: FREE_SOFT }} />
+                  {freePct >= 12 && (
+                    <div style={{ position: "absolute", left: 0, right: 0, top: 5, textAlign: "center", fontSize: 10.5, fontWeight: 700, color: FREE }}>{t.free}</div>
                   )}
                   {/* incoming ghost */}
                   {t.fits && (
-                    <div style={{ position: "absolute", left: 0, right: 0, bottom: usedPx, height: incPx, borderTop: `2px dashed ${ACCENT}`, background: `${ACCENT}30` }}>
-                      {incPx >= 16 && <div style={{ textAlign: "center", fontSize: 10, fontWeight: 700, color: ACCENT, lineHeight: `${Math.min(incPx, 22)}px` }}>+{incoming}</div>}
+                    <div style={{ position: "absolute", left: 0, right: 0, bottom: `${usedPct}%`, height: `${incPct}%`, borderTop: `2px dashed ${ACCENT}`, background: `${ACCENT}30`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      {incPct >= 9 && <div style={{ fontSize: 9.5, fontWeight: 700, color: ACCENT }}>+{incoming}</div>}
                     </div>
                   )}
                   {/* stored bins from the bottom */}
                   {t.bins.map((h, i) => {
-                    const hp = pxOf(h); const bottom = cum; cum += hp;
+                    const hp = pct(h); const bottom = cum; cum += hp;
                     return (
-                      <div key={i} style={{ position: "absolute", left: 0, right: 0, bottom, height: hp, background: OCC, borderTop: `1px solid ${OCC_LINE}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 10, fontWeight: 700, color: "#fff" }}>
-                        {hp >= 15 ? h : ""}
+                      <div key={i} style={{ position: "absolute", left: 0, right: 0, bottom: `${bottom}%`, height: `${hp}%`, background: OCC, borderTop: `1px solid ${OCC_LINE}`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 9.5, fontWeight: 700, color: "#fff" }}>
+                        {hp >= 8 ? h : ""}
                       </div>
                     );
                   })}
                 </div>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: MUTED, marginTop: 6 }}>
-                  <span><b style={{ color: INK }}>{t.used}</b> used</span>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 9.5, color: MUTED, marginTop: 5, flexShrink: 0 }}>
+                  <span><b style={{ color: INK }}>{t.used}</b></span>
                   <span><b style={{ color: t.fits || incoming === 0 ? FREE : FULL }}>{t.free}</b> free</span>
                 </div>
               </div>
@@ -200,7 +202,7 @@ function FreeSpacePage() {
         </div>
 
         {/* legend */}
-        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", paddingTop: 4, color: MUTED, fontSize: 12 }}>
+        <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center", color: MUTED, fontSize: 12, flexShrink: 0 }}>
           <span style={{ display: "flex", alignItems: "center", gap: 7 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: OCC }} /> Stored bin</span>
           <span style={{ display: "flex", alignItems: "center", gap: 7 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: FREE_SOFT, border: `1px solid ${BORDER}` }} /> Free space</span>
           <span style={{ display: "flex", alignItems: "center", gap: 7 }}><span style={{ width: 14, height: 14, borderRadius: 4, background: `${ACCENT}30`, border: `2px dashed ${ACCENT}` }} /> Incoming bin</span>
