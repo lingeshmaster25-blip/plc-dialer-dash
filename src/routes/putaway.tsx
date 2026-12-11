@@ -1,12 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { ChevronUp, ChevronDown, Minus, Plus, Upload, FileDown, CheckCircle2 } from "lucide-react";
 import * as XLSX from "xlsx";
 
 import { DashboardShell } from "@/components/DashboardShell";
-import { addPutaway, getBinUsage } from "@/lib/inventory-store";
+import { addPutaway, getBinUsage, usePutawayRecords } from "@/lib/inventory-store";
 import { hmiApi } from "@/lib/hmi-api";
-import { activeLightGridHeight } from "@/lib/free-space";
+import { activeLightGridHeight, computeFreeSpace, recommendTray } from "@/lib/free-space";
 import { addOrder, type Priority } from "@/lib/orders-store";
 import { useConfig } from "@/lib/config-store";
 
@@ -287,14 +287,40 @@ function PutawayPage() {
   // Latest bin height sensed by the light grid, recorded with each put-away so
   // the Free Space screen can compute remaining tray capacity.
   const sensedHeight = useRef(0);
+  const [sensed, setSensed] = useState({ height: 0, trayHeight: 0 });
   useEffect(() => {
     let alive = true;
     const poll = async () => {
-      try { const st = await hmiApi.status(); if (alive) sensedHeight.current = activeLightGridHeight(st.tags); } catch { /* offline */ }
+      try {
+        const st = await hmiApi.status();
+        if (!alive) return;
+        const h = activeLightGridHeight(st.tags);
+        sensedHeight.current = h;
+        setSensed({ height: h, trayHeight: Number(st.tags?.Tray_Height_Input) || 0 });
+      } catch { /* offline */ }
     };
     poll(); const id = window.setInterval(poll, 1000);
     return () => { alive = false; window.clearInterval(id); };
   }, []);
+  const records = usePutawayRecords();
+
+  // ── Fully automatic tray assignment ──
+  // Chain each order into the free space left by previous put-aways. Use the
+  // tightest-fit tray when the incoming bin height is sensed by the light grid;
+  // otherwise fall back to the emptiest tray so any bin is guaranteed to fit.
+  const capacity = sensed.trayHeight > 0 ? sensed.trayHeight : cfg.trayHeightMm;
+  const incoming = sensed.height;
+  const freeSpace = useMemo(
+    () => computeFreeSpace(records, cfg.totalTrays, capacity, incoming),
+    [records, cfg.totalTrays, capacity, incoming],
+  );
+  const autoRec = useMemo(() => {
+    if (incoming > 0) return recommendTray(freeSpace);                 // tightest fit
+    const open = freeSpace.filter((f) => f.free > 0);
+    if (!open.length) return null;
+    return open.reduce((best, f) => (f.free > best.free ? f : best));  // emptiest
+  }, [freeSpace, incoming]);
+  const autoTray = autoRec ? autoRec.tray : null;
   const [multiTray, setMultiTray] = useState<number | null>(null);
   const bulkRef = useRef<HTMLInputElement>(null);
   const [bulkResult, setBulkResult] = useState<null | { created: number; skipped: string[] }>(null);
@@ -332,9 +358,12 @@ function PutawayPage() {
   useEffect(() => {
     // Segments (Bin + Multi) carry no tray, so leave TRAY ID manual there.
     if (isMultiBin) return;
-    setTrayId(selectedTrays.join(" "));
+    // A manual tray pick wins; otherwise auto-assign from free space.
+    if (selectedTrays.length > 0) setTrayId(selectedTrays.join(" "));
+    else if (autoTray != null) setTrayId(padId("T", String(autoTray)));
+    else setTrayId("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, isMultiBin]);
+  }, [selected, isMultiBin, autoTray]);
 
   const toggleSeg = (id: string) => {
     setSelected((prev) => {
@@ -377,12 +406,18 @@ function PutawayPage() {
   /** Write a record per bin and show the success modal. */
   const commitPutaway = () => {
     const tray = parseTrays(trayId).join(", ");
+    // Space this put-away reserves in its tray: the sensed light-grid height when
+    // available; otherwise assume a whole tray for a Tray store, or a bin-share
+    // (a quarter tray) for a Bin store, so free space still chains to the next
+    // order even before the light grid is wired in.
+    const reservedHeight =
+      sensedHeight.current || (storingType === "Tray" ? capacity : Math.round(capacity / 4));
     parseBins(binId).forEach((b) => {
       addPutaway({
         sku, description: skuDesc, qty,
         storingType: storingType!, partition: partition!,
         binId: b, trayId: tray, bins: [...selected],
-        heightMm: sensedHeight.current || undefined,
+        heightMm: reservedHeight,
       });
     });
     setCapacityWarn(null);
@@ -598,6 +633,13 @@ function PutawayPage() {
                   value={trayId}
                   onChange={(e) => setTrayId(e.target.value.replace(/[^tT0-9,\s]/g, "").toUpperCase())}
                   onBlur={() => setTrayId(parseTrays(trayId).join(", "))} />
+                {!isMultiBin && (
+                  <span style={{ display: "block", fontSize: 11.5, marginTop: 4, fontWeight: 600, color: autoTray != null ? "#15803d" : "#dc2626" }}>
+                    {autoTray != null
+                      ? `Auto-assigned → Tray ${autoTray} · ${autoRec!.free} mm free${incoming > 0 ? ` (fits ${incoming} mm, ${autoRec!.free - incoming} mm left)` : " — emptiest tray (height not sensed yet)"}`
+                      : "No tray has free space — retrieve an order to free one."}
+                  </span>
+                )}
               </div>
             </div>
 
