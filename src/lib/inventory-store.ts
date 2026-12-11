@@ -54,6 +54,61 @@ function persist() {
 }
 function emit() { listeners.forEach((l) => l()); }
 
+// ── Shared server store ────────────────────────────────────────────────────
+// Inventory lives on the local server (single source of truth, shared by every
+// operator/screen). The localStorage above is only an offline fallback cache.
+// When the server is unreachable (e.g. the hosted preview with no gateway), the
+// app transparently keeps using the local cache.
+const API_BASE =
+  (import.meta.env.VITE_HMI_API as string | undefined)?.replace(/\/$/, "") ||
+  "http://localhost:4000";
+
+let pendingWrites = 0;
+
+function applyServer(list: PutawayRecord[]) {
+  records = coalesce(Array.isArray(list) ? list : []);
+  persist();
+  emit();
+}
+
+async function refreshFromServer() {
+  if (pendingWrites > 0) return; // don't clobber an in-flight local change
+  try {
+    const res = await fetch(`${API_BASE}/inventory`, { headers: { Accept: "application/json" } });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && Array.isArray(data.records)) applyServer(data.records);
+  } catch { /* server offline → keep local cache */ }
+}
+
+async function pushAdd(rec: PutawayRecord) {
+  pendingWrites++;
+  try {
+    const res = await fetch(`${API_BASE}/inventory`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec),
+    });
+    if (res.ok) { const d = await res.json(); if (d && Array.isArray(d.records)) applyServer(d.records); }
+  } catch { /* offline → local cache only */ }
+  finally { pendingWrites--; }
+}
+
+async function pushDecrement(sku: string, qty: number) {
+  pendingWrites++;
+  try {
+    const res = await fetch(`${API_BASE}/inventory/decrement`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sku, qty }),
+    });
+    if (res.ok) { const d = await res.json(); if (d && Array.isArray(d.records)) applyServer(d.records); }
+  } catch { /* offline → local cache only */ }
+  finally { pendingWrites--; }
+}
+
+// Load the shared inventory on startup and keep every screen in sync.
+if (typeof window !== "undefined") {
+  refreshFromServer();
+  window.setInterval(refreshFromServer, 3000);
+}
+
 /** Record a completed putaway. Called from the Putaway page on KEEP.
  *  If the same SKU is stored in the same bin + tray, the quantities are
  *  combined into the existing record instead of creating a duplicate. */
@@ -88,6 +143,8 @@ export function addPutaway(rec: Omit<PutawayRecord, "ts">) {
   }
   persist();
   emit();
+  // Persist to the shared server store (merges there the same way).
+  void pushAdd({ ...rec, ts: Date.now() } as PutawayRecord);
 }
 
 export function getRecords() { return records; }
@@ -124,6 +181,7 @@ export function decrementSku(sku: string, qty: number) {
   records = next;
   persist();
   emit();
+  void pushDecrement(sku, qty);
 }
 
 /** Aggregate availability for a SKU from all putaway records. */

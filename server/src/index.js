@@ -16,6 +16,7 @@ const express = require("express");
 const cors = require("cors");
 const { PlcService } = require("./plcService");
 const { TAGS } = require("./tagCatalog");
+const inventory = require("./inventory");
 
 const TAG_BY_NAME = new Map(TAGS.map((t) => [t.name, t]));
 
@@ -111,8 +112,40 @@ app.get("/read/:tag", (req, res) => {
   });
 });
 
+// ───────────────────────── Inventory (shared put-away store) ─────────────────
+// Single source of truth for stored items, persisted to disk and shared by
+// every operator/screen. The Free Space dashboard and Putaway read/write here.
+app.get("/inventory", (_req, res) => {
+  res.json({ ok: true, records: inventory.list() });
+});
+
+app.post("/inventory", (req, res) => {
+  const rec = req.body;
+  if (!rec || typeof rec !== "object") {
+    return res.status(400).json({ ok: false, error: "record required" });
+  }
+  res.json({ ok: true, records: inventory.add(rec) });
+});
+
+app.post("/inventory/decrement", (req, res) => {
+  const { sku, qty } = req.body || {};
+  if (!sku) return res.status(400).json({ ok: false, error: "sku required" });
+  res.json({ ok: true, records: inventory.decrementSku(sku, Number(qty) || 0) });
+});
+
+// Replace the whole set — used once to migrate records from a browser.
+app.put("/inventory", (req, res) => {
+  const list = Array.isArray(req.body) ? req.body : req.body?.records;
+  res.json({ ok: true, records: inventory.replace(list || []) });
+});
+
+app.post("/inventory/clear", (_req, res) => {
+  res.json({ ok: true, records: inventory.clear() });
+});
+
 app.listen(PORT, () => {
   console.log(`[HMI backend] listening on http://localhost:${PORT}`);
+  console.log(`[HMI backend] inventory file: ${inventory.FILE}`);
   console.log(`[HMI backend] target PLC ${PLC_IP} rack=${PLC_RACK} slot=${PLC_SLOT}`);
 });
 
