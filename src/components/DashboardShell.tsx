@@ -85,6 +85,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const lowStock = useLowStock();
   const records = usePutawayRecords();
   const { totalTrays, trayHeightMm } = useConfig();
+  const [showFullModal, setShowFullModal] = useState(false);
+  const prevFull = useRef(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [wifiOpen, setWifiOpen] = useState(false);
@@ -169,6 +171,13 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const totalFree = freeSpace.reduce((a, f) => a + f.free, 0);
   const moduleFull = totalFree <= 0;
   const nearlyFull = !moduleFull && totalFree <= trayHeightMm; // under one tray left
+
+  // Pop up once when the module becomes full; auto-clears when space frees up.
+  useEffect(() => {
+    if (moduleFull && !prevFull.current) setShowFullModal(true);
+    if (!moduleFull) setShowFullModal(false);
+    prevFull.current = moduleFull;
+  }, [moduleFull]);
 
   return (
     <div style={{
@@ -649,6 +658,42 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 Deactivate
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ───────────── MODULE-FULL POP-UP ───────────── */}
+      {showFullModal && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 1100,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          background: "rgba(80,10,10,0.30)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)",
+        }}>
+          <div style={{
+            background: "#fff", borderRadius: 18, border: "3px solid #b23b32",
+            boxShadow: "0 24px 70px rgba(0,0,0,0.35)", padding: "32px 44px",
+            display: "flex", flexDirection: "column", alignItems: "center", gap: 14,
+            width: "min(480px, 90%)", textAlign: "center",
+          }}>
+            <div style={{
+              width: 72, height: 72, borderRadius: "50%", background: "#fde2e2",
+              display: "flex", alignItems: "center", justifyContent: "center",
+            }}>
+              <AlertTriangle size={40} color="#b23b32" strokeWidth={2.3} />
+            </div>
+            <span style={{ fontSize: 22, fontWeight: 800, color: "#b23b32" }}>Module Full</span>
+            <span style={{ fontSize: 15, color: "#4b5563", lineHeight: 1.5 }}>
+              There's no free space left in the module. Retrieve an order to free a tray before storing anything new.
+            </span>
+            <button
+              onClick={() => setShowFullModal(false)}
+              style={{
+                marginTop: 6, background: "#b23b32", color: "#fff", fontSize: 16, fontWeight: 700,
+                border: "none", borderRadius: 10, padding: "12px 44px", cursor: "pointer",
+              }}
+            >
+              OK
+            </button>
           </div>
         </div>
       )}
