@@ -14,7 +14,8 @@
     "electron:build:spa": "vite build --config vite.config.electron.ts",
     "electron:clean": "node scripts/clean.cjs",
     "electron:rebuild:snap7": "npx electron-rebuild -f -w node-snap7 --module-dir server",
-    "electron:build:win": "npm run electron:clean && npm run electron:build:spa && electron-builder --win --config electron-builder.json --publish never"
+    "electron:build:win": "npm run electron:clean && npm run electron:build:spa && electron-builder --win --config electron-builder.json --publish never",
+    "build:cloudflare": "vite build --config vite.config.cloudflare.ts && cp dist/index.cloudflare.html dist/index.html"
   },
   "dependencies": {
     "@cloudflare/vite-plugin": "^1.42.2",
