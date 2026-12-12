@@ -2,7 +2,9 @@ import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hmiApi, type PlcStatus } from "@/lib/hmi-api";
 import { useActivity, useDashboardMetrics } from "@/lib/dashboard-store";
-import { useLowStock } from "@/lib/inventory-store";
+import { useLowStock, usePutawayRecords } from "@/lib/inventory-store";
+import { useConfig } from "@/lib/config-store";
+import { computeFreeSpace } from "@/lib/free-space";
 import {
   Bell, Clock, Wifi, User, Home, Upload, Download, Package,
   Search, AlertTriangle, Settings, CheckCircle2,
@@ -81,6 +83,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const m = useDashboardMetrics();
   const activity = useActivity();
   const lowStock = useLowStock();
+  const records = usePutawayRecords();
+  const { totalTrays, trayHeightMm } = useConfig();
   const [notifOpen, setNotifOpen] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [wifiOpen, setWifiOpen] = useState(false);
@@ -159,6 +163,12 @@ export function DashboardShell({ children }: { children: ReactNode }) {
     });
   }, [lowKey]);
   const dismissNotif = (sku: string) => setDismissed((prev) => new Set(prev).add(sku));
+
+  // Module-fullness alert: warn app-wide when there's no (or almost no) free space.
+  const freeSpace = computeFreeSpace(records, totalTrays, trayHeightMm, 0);
+  const totalFree = freeSpace.reduce((a, f) => a + f.free, 0);
+  const moduleFull = totalFree <= 0;
+  const nearlyFull = !moduleFull && totalFree <= trayHeightMm; // under one tray left
 
   return (
     <div style={{
@@ -406,6 +416,22 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </div>
       </header>
+
+      {/* ──────────── Module-fullness alert (all screens) ──────────── */}
+      {(moduleFull || nearlyFull) && (
+        <div style={{
+          flexShrink: 0, display: "flex", alignItems: "center", gap: 10,
+          padding: "9px 16px", fontSize: 13, fontWeight: 600, zIndex: 9,
+          background: moduleFull ? "#fdecea" : "#fff6e6",
+          borderBottom: `1px solid ${moduleFull ? "#f5c3bf" : "#f3dca2"}`,
+          color: moduleFull ? "#b23b32" : "#8a5a00",
+        }}>
+          <AlertTriangle size={16} />
+          {moduleFull
+            ? "Module full — no free space. Retrieve an order to free a tray before storing."
+            : `Module almost full — only ${totalFree} mm free (less than one tray). Retrieve an order soon.`}
+        </div>
+      )}
 
       {/* ───────────────── BODY ───────────────── */}
       <div style={{
